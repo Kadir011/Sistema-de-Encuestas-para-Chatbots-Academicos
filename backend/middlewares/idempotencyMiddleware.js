@@ -46,8 +46,11 @@ export const idempotencyMiddleware = (req, res, next) => {
         });
     }
 
-    // Clave compuesta: ruta + key (para evitar colisiones entre endpoints)
-    const cacheKey = `${req.method}:${req.path}:${idempotencyKey}`;
+    // Clave compuesta: ruta + dueño + key. El dueño es el usuario autenticado
+    // (o la IP si no hay sesión, p.ej. /register), para que nadie pueda
+    // recuperar la respuesta cacheada de otra persona reusando su key.
+    const owner = req.user?.id ? `u${req.user.id}` : `ip${req.ip}`;
+    const cacheKey = `${req.method}:${req.baseUrl}${req.path}:${owner}:${idempotencyKey}`;
     const cached = idempotencyCache.get(cacheKey);
 
     if (cached) {

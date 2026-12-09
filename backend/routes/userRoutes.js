@@ -32,7 +32,7 @@ router.delete('/:id', verifyAdmin, deleteUser);
 // =====================================
 // RUTAS PARA USUARIOS AUTENTICADOS
 // =====================================
-router.get('/:id', getUserById);
+router.get('/:id', verifyOwnership('id'), getUserById); // cada usuario solo puede consultar su propio perfil por ID; el admin puede consultar cualquiera.
 router.put('/:id', verifyOwnership('id'), sanitizeInput, validateUserUpdate, updateUser);
 
 export default router;

@@ -68,9 +68,9 @@ class TeacherSurvey {
             return rows[0];
         } catch (error) {
             if (error.code === '23505') {
-                throw new Error(
+                throw Object.assign(new Error(
                     'Ya existe una encuesta registrada para hoy. Solo se permite una encuesta por día.'
-                );
+                ), { statusCode: 409 });
             }
             throw new Error(`Error al crear encuesta de profesor: ${error.message}`);
         }

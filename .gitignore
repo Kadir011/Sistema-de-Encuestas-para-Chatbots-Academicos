@@ -1,0 +1,12 @@
+# Variables de entorno y secretos (en cualquier carpeta del repo)
+.env
+.env.*
+!.env.example
+
+# Dependencias y builds
+node_modules/
+dist/
+
+# Logs y sistema
+*.log
+.DS_Store

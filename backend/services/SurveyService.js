@@ -36,7 +36,9 @@ class SurveyService {
     // Operaciones CRUD con reglas de negocio 
 
     async create(userId, surveyData) {
-        const survey = await this.repo.create({ user_id: userId, ...surveyData });
+        // Este cambio hace que el dueño de la encuesta salga siempre de la sesión y nunca de lo que mande el navegador.
+        const { user_id: _ignored, ...data } = surveyData;
+        const survey = await this.repo.create({ ...data, user_id: userId });
         // Observer: notifica a cualquier listener suscrito (métricas, logs, etc.)
         eventBus.publish(this._eventCreated, { surveyId: survey.id, userId });
         return survey;

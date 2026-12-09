@@ -18,6 +18,9 @@ import { pool } from '../config/database.js';
 
 const SALT_ROUNDS = 10;
 
+// Error de conflicto (dato duplicado): se muestra al usuario con 409.
+const conflict = (msg) => Object.assign(new Error(msg), { statusCode: 409 });
+
 class User {
 
     // ── create ─────────────────────────────────────────────────────────────
@@ -33,8 +36,8 @@ class User {
             return rows[0];
         } catch (error) {
             if (error.code === '23505') {
-                if (error.constraint?.includes('email')) throw new Error('El email ya está registrado');
-                if (error.constraint?.includes('username')) throw new Error('El nombre de usuario ya está en uso');
+                if (error.constraint?.includes('email')) throw conflict('El email ya está registrado');
+                if (error.constraint?.includes('username')) throw conflict('El nombre de usuario ya está en uso');
             }
             throw error;
         }
@@ -102,13 +105,13 @@ class User {
                 const { rows } = await pool.query(
                     'SELECT id FROM users WHERE email = $1 AND id != $2', [email, id]
                 );
-                if (rows.length) throw new Error('El email ya está en uso');
+                if (rows.length) throw conflict('El email ya está en uso');
             }
             if (username) {
                 const { rows } = await pool.query(
                     'SELECT id FROM users WHERE username = $1 AND id != $2', [username, id]
                 );
-                if (rows.length) throw new Error('El nombre de usuario ya está en uso');
+                if (rows.length) throw conflict('El nombre de usuario ya está en uso');
             }
 
             const fields = [];
@@ -129,7 +132,7 @@ class User {
             return rows[0] || null;
         } catch (error) {
             if (error.code === '23505') {
-                throw new Error(
+                throw conflict(
                     error.constraint?.includes('email')
                         ? 'El email ya está en uso'
                         : 'El nombre de usuario ya está en uso'

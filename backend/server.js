@@ -12,6 +12,7 @@ import dotenv from 'dotenv';
 import { fileURLToPath } from 'url';
 import { connectDB, testConnection, closePool } from './config/database.js';
 import { registerAllListeners, MetricsListener } from './listeners/domainEventListeners.js';
+import { verifyToken, verifyAdmin } from './middlewares/authMiddleware.js';
 
 // Importar rutas
 import authRoutes from './routes/authRoutes.js';
@@ -25,6 +26,10 @@ dotenv.config({ path: fileURLToPath(new URL('./.env', import.meta.url)) });
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Render pone un proxy delante: confiar en 1 salto para que req.ip sea la IP
+// real del cliente (necesario para el límite de intentos por IP).
+app.set('trust proxy', 1);
+
 // ─── Middlewares ──────────────────────────────────────────────────────────────
 app.use(cors({
     origin: process.env.FRONTEND_URL || 'http://localhost:5173',
@@ -32,6 +37,21 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Seguridad: en producción, los errores 5xx no devuelven detalles internos
+// (mensajes de PostgreSQL, stack, etc.). El detalle se registra en el log.
+// Los errores esperados (400/401/403/404/409) se devuelven tal cual.
+app.use((req, res, next) => {
+    const originalJson = res.json.bind(res);
+    res.json = (body) => {
+        if (res.statusCode >= 500 && process.env.NODE_ENV !== 'development') {
+            console.error(`[${req.method} ${req.originalUrl}] ${res.statusCode}:`, body?.error || body?.message);
+            body = { success: false, message: 'Error interno del servidor' };
+        }
+        return originalJson(body);
+    };
+    next();
+});
 
 if (process.env.NODE_ENV === 'development') {
     app.use((req, res, next) => {
@@ -58,22 +78,16 @@ app.get('/api/health', async (req, res) => {
         res.json({
             success: true,
             status: 'OK',
-            database: dbConnected ? 'conectada (PostgreSQL / Neon)' : 'desconectada',
-            environment: process.env.NODE_ENV || 'development',
+            database: dbConnected ? 'conectada' : 'desconectada',
             timestamp: new Date().toISOString(),
-            uptime: process.uptime(),
-            memory: {
-                used: Math.round(process.memoryUsage().heapUsed / 1024 / 1024) + ' MB',
-                total: Math.round(process.memoryUsage().heapTotal / 1024 / 1024) + ' MB',
-            },
         });
     } catch (error) {
-        res.status(500).json({ success: false, status: 'ERROR', message: error.message });
+        res.status(500).json({ success: false, status: 'ERROR' });
     }
 });
 
-// Endpoint de métricas (Observer Pattern)
-app.get('/api/metrics', (req, res) => {
+// Endpoint de métricas (Observer Pattern) — solo administradores
+app.get('/api/metrics', verifyToken, verifyAdmin, (req, res) => {
     res.json({ success: true, metrics: MetricsListener.getSnapshot() });
 });
 
