@@ -119,30 +119,11 @@ El plan gratuito de Render se duerme cuando no hay tráfico, así que la primera
 
 ## 🏗️ Arquitectura
 
-```mermaid
-flowchart TB
-    subgraph FE["🖥️ Frontend · React 19 + Vite (Vercel)"]
-        UI["Páginas y componentes"] --> CTX["Context API<br/>Auth · Theme · Survey"]
-        CTX --> SVC["services/api.js<br/>Axios + JWT"]
-    end
+<p align="center">
+  <img src="docs/diagrams/architecture.svg" alt="Diagrama de arquitectura"/>
+</p>
 
-    SVC -- "REST · JSON · HTTPS" --> MW
-
-    subgraph BE["⚙️ Backend · Express 5 (Render)"]
-        MW["Middlewares<br/>rate limit · auth · idempotencia · validación"] --> CTRL["Controllers (thin)"]
-        CTRL --> SRV["Services<br/>AuthService · SurveyService"]
-        SRV --> REPO["Repositories<br/>(interfaces)"]
-        REPO --> MOD["Models<br/>SQL parametrizado"]
-        SRV -. "publica eventos" .-> BUS(("DomainEventBus"))
-        BUS -.-> L1["AuditListener"]
-        BUS -.-> L2["MetricsListener"]
-        BUS -.-> L3["InsightListener"]
-    end
-
-    MOD -- "pg.Pool · PgBouncer" --> DB[("PostgreSQL · Neon")]
-    L3 -- "REST · salida estructurada" --> AI["Google Gemini"]
-    L3 --> DB
-```
+> Los diagramas son imágenes SVG generadas a partir de las fuentes Mermaid de [`docs/diagrams/`](docs/diagrams/).
 
 Los controladores solo traducen HTTP a llamadas de servicio. Las reglas de negocio (propiedad de las encuestas, estadísticas, autenticación) viven en `services/` y se prueban sin levantar el servidor.
 
@@ -161,6 +142,10 @@ Los controladores solo traducen HTTP a llamadas de servicio. Las reglas de negoc
 | **D** — Inversión de dependencias | Los servicios dependen de las interfaces y las factories crean las clases concretas | Reescribir servicios al cambiar de base de datos (el paso de MongoDB a PostgreSQL no tocó controladores ni servicios) |
 
 ### Patrones de diseño
+
+<p align="center">
+  <img src="docs/diagrams/design-patterns.svg" alt="Diagrama de clases de los patrones de diseño"/>
+</p>
 
 | Patrón | Dónde | Por qué |
 |---|---|---|
@@ -183,32 +168,9 @@ router.post('/', verifyTeacher, idempotencyMiddleware, sanitizeInput, validateTe
 
 **La solución son dos capas: la primera ayuda y la base de datos garantiza.**
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor U as Usuario
-    participant API as Express
-    participant IDEM as Idempotency cache
-    participant DB as PostgreSQL
-    participant BUS as EventBus
-    participant AI as Gemini
-
-    U->>API: POST /api/student-surveys<br/>Idempotency-Key: uuid
-    API->>IDEM: ¿(usuario, ruta, key) ya procesada?
-    alt Repetida
-        IDEM-->>U: Misma respuesta 201 (Idempotent-Replayed)
-    else Nueva
-        API->>DB: INSERT … (UNIQUE user_id + día)
-        alt Ya hay una encuesta hoy
-            DB-->>U: 409 · "Solo se permite una encuesta por día"
-        else OK
-            DB-->>API: fila creada
-            API-->>U: 201 Created
-            API--)BUS: STUDENT_SURVEY_CREATED
-            BUS--)AI: genera el insight en segundo plano
-        end
-    end
-```
+<p align="center">
+  <img src="docs/diagrams/survey-sequence.svg" alt="Diagrama de secuencia del envío de una encuesta"/>
+</p>
 
 | Mecanismo | Detalle |
 |---|---|
@@ -221,6 +183,10 @@ sequenceDiagram
 ### Análisis personalizado con IA
 
 Cada vez que alguien envía una encuesta, `InsightListener` marca su análisis como `pending` y lo genera **en segundo plano**. Si la IA falla o tarda, el envío de la encuesta ya terminó y no se ve afectado.
+
+<p align="center">
+  <img src="docs/diagrams/insight-states.svg" alt="Diagrama de estados del insight con IA"/>
+</p>
 
 | Aspecto | Decisión |
 |---|---|
@@ -256,59 +222,9 @@ La aplicación pasó una auditoría de seguridad que revisó control de acceso, 
 
 ## 🗄️ Modelo de datos
 
-```mermaid
-erDiagram
-    users ||--o{ student_surveys : "responde"
-    users ||--o{ teacher_surveys : "responde"
-    users ||--o| ai_insights : "tiene"
-
-    users {
-        serial id PK
-        varchar username UK
-        varchar email UK
-        varchar password "bcrypt"
-        varchar role "student | teacher | admin"
-        timestamptz created_at
-    }
-    student_surveys {
-        serial id PK
-        int user_id FK
-        boolean has_used_chatbot
-        text_array chatbots_used
-        varchar usage_frequency
-        smallint usefulness_rating "1-5"
-        text_array tasks_used_for
-        smallint overall_experience "1-5"
-        varchar preferred_chatbot
-        boolean would_recommend
-        text additional_comments
-        timestamptz created_at
-    }
-    teacher_surveys {
-        serial id PK
-        int user_id FK
-        boolean has_used_chatbot
-        text_array chatbots_used
-        text_array courses_used
-        text_array purposes
-        text_array challenges
-        varchar likelihood_future_use
-        text_array countries
-        varchar institution_type
-        text additional_comments
-        timestamptz created_at
-    }
-    ai_insights {
-        serial id PK
-        int user_id FK "UNIQUE"
-        varchar survey_type
-        varchar status "pending | ready | failed"
-        text summary
-        text_array recommendations
-        varchar model
-        timestamptz updated_at
-    }
-```
+<p align="center">
+  <img src="docs/diagrams/er-model.svg" alt="Diagrama entidad-relación"/>
+</p>
 
 **Restricciones en la base de datos:** reglas reales de PostgreSQL, así que los datos inválidos se rechazan aunque el código tenga un fallo.
 
@@ -491,16 +407,9 @@ Los tests usan el runner integrado de Node (`node:test`), con datos ficticios y 
 
 Cada push y pull request a `main` ejecuta [GitHub Actions](.github/workflows/ci.yml):
 
-```mermaid
-flowchart LR
-    P["push / PR a main"] --> B & F
-    subgraph B["Backend"]
-        B1["npm install"] --> B2["npm test"] --> B3["npm audit<br/>(informativo)"]
-    end
-    subgraph F["Frontend"]
-        F1["npm install"] --> F2["npm test"] --> F3["lint<br/>(informativo)"] --> F4["build"] --> F5["npm audit<br/>(informativo)"]
-    end
-```
+<p align="center">
+  <img src="docs/diagrams/ci-pipeline.svg" alt="Diagrama del pipeline de CI"/>
+</p>
 
 | Job | Bloquea el merge | Informativo |
 |---|---|---|
@@ -530,6 +439,7 @@ Después de desplegar, comprueba el login, el envío de una encuesta, *Mi progre
 ├── .github/workflows/
 │   ├── ci.yml                      # tests, build y auditoría
 │   └── opencode.yml                # agente de IA (solo dueño/colaboradores)
+├── docs/diagrams/                  # fuentes Mermaid (.mmd) + SVG del README
 ├── backend/
 │   ├── config/database.js          # pg.Pool · transacciones con reintentos
 │   ├── controllers/                # thin controllers (auth, survey, user, export)

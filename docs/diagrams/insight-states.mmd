@@ -1,0 +1,19 @@
+stateDiagram-v2
+    direction TB
+    [*] --> pending : encuesta enviada
+    pending --> ready : JSON válido de Gemini
+    pending --> failed : error no recuperable
+    ready --> pending : nueva encuesta
+    failed --> pending : nueva encuesta
+
+    note right of pending
+        En segundo plano.
+        Si 429 / 503:
+        reintenta a 1,5 s y 3 s.
+    end note
+
+    note right of failed
+        Sin API key, sin encuestas
+        o respuesta inesperada.
+        Guarda el motivo.
+    end note

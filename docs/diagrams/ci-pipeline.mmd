@@ -1,0 +1,11 @@
+flowchart LR
+    P(["push / PR a main"]) --> B1
+    P --> F1
+
+    subgraph B["Job · Backend"]
+        B1["npm install"] --> B2["npm test<br/>60 tests"] --> B3["npm audit<br/>(informativo)"]
+    end
+
+    subgraph F["Job · Frontend"]
+        F1["npm install"] --> F2["npm test<br/>48 tests"] --> F3["lint<br/>(informativo)"] --> F4["build"] --> F5["npm audit<br/>(informativo)"]
+    end

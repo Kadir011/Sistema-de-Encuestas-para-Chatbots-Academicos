@@ -1,0 +1,59 @@
+classDiagram
+    direction LR
+
+    class ISurveyRepository {
+        <<interface>>
+        +create(data)
+        +findById(id)
+        +findByUserId(userId)
+        +update(id, data)
+        +delete(id)
+        +getStatistics()
+    }
+    class StudentSurveyRepository
+    class TeacherSurveyRepository
+    ISurveyRepository <|.. StudentSurveyRepository
+    ISurveyRepository <|.. TeacherSurveyRepository
+
+    class SurveyRepositoryFactory {
+        +create(type)$ ISurveyRepository
+    }
+    SurveyRepositoryFactory ..> ISurveyRepository : crea
+
+    class SurveyService {
+        -repo : ISurveyRepository
+        +create(userId, data)
+        +getById(id, user)
+        +update(id, data, user)
+        +delete(id, user)
+    }
+    SurveyService --> ISurveyRepository : depende de
+    SurveyService ..> DomainEventBus : publica
+
+    class DomainEventBus {
+        <<singleton>>
+        +publish(event, payload)
+        +subscribe(event, handler)
+    }
+    class AuditListener
+    class MetricsListener
+    class InsightListener
+    DomainEventBus --> AuditListener : notifica
+    DomainEventBus --> MetricsListener : notifica
+    DomainEventBus --> InsightListener : notifica
+
+    class ValidationRule {
+        <<strategy>>
+        +validate(data)
+    }
+    class RequiredFieldRule
+    class RangeRule
+    class ConditionalRule
+    ValidationRule <|-- RequiredFieldRule
+    ValidationRule <|-- RangeRule
+    ValidationRule <|-- ConditionalRule
+    class ValidatorFactory {
+        +createStudentSurveyValidator()$
+        +createRegisterValidator()$
+    }
+    ValidatorFactory ..> ValidationRule : combina

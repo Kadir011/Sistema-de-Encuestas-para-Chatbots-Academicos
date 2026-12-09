@@ -1,0 +1,24 @@
+sequenceDiagram
+    autonumber
+    actor U as Usuario
+    participant API as Express
+    participant IDEM as Caché de idempotencia
+    participant DB as PostgreSQL
+    participant BUS as EventBus
+    participant AI as Gemini
+
+    U->>API: POST /api/student-surveys (Idempotency-Key)
+    API->>IDEM: ¿(usuario, ruta, clave) ya procesada?
+    alt Petición repetida
+        IDEM-->>U: misma respuesta 201 (Idempotent-Replayed)
+    else Petición nueva
+        API->>DB: INSERT con UNIQUE (user_id, día)
+        alt Ya hay una encuesta hoy
+            DB-->>U: 409 · una encuesta por día
+        else OK
+            DB-->>API: fila creada
+            API-->>U: 201 Created
+            API--)BUS: STUDENT_SURVEY_CREATED
+            BUS--)AI: genera el insight en segundo plano
+        end
+    end

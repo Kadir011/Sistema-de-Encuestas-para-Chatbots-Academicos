@@ -1,0 +1,22 @@
+flowchart TB
+    subgraph FE["Frontend · React 19 + Vite · Vercel"]
+        UI["Páginas y componentes<br/>Tailwind CSS · Chart.js"] --> CTX["Context API<br/>Auth · Theme · Survey"]
+        CTX --> SVC["services/api.js<br/>Axios + JWT"]
+    end
+
+    SVC -- "REST · JSON · HTTPS" --> MW
+
+    subgraph BE["Backend · Express 5 · Render"]
+        MW["Middlewares<br/>rate limit · auth · idempotencia · validación"] --> CTRL["Controllers (thin)"]
+        CTRL --> SRV["Services<br/>AuthService · SurveyService"]
+        SRV --> REPO["Repositories<br/>(interfaces)"]
+        REPO --> MOD["Models<br/>SQL parametrizado"]
+        SRV -. "publica eventos" .-> BUS(("DomainEventBus"))
+        BUS -.-> L1["AuditListener"]
+        BUS -.-> L2["MetricsListener"]
+        BUS -.-> L3["InsightListener"]
+    end
+
+    MOD -- "pg.Pool · PgBouncer" --> DB[("PostgreSQL · Neon")]
+    L3 -- "salida estructurada" --> AI["Google Gemini"]
+    L3 --> DB

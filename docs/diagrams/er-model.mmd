@@ -1,0 +1,51 @@
+erDiagram
+    users ||--o{ student_surveys : "responde"
+    users ||--o{ teacher_surveys : "responde"
+    users ||--o| ai_insights : "tiene"
+
+    users {
+        serial id PK
+        varchar username UK
+        varchar email UK
+        varchar password "bcrypt"
+        varchar role "student | teacher | admin"
+        timestamptz created_at
+    }
+    student_surveys {
+        serial id PK
+        int user_id FK
+        boolean has_used_chatbot
+        text_array chatbots_used
+        varchar usage_frequency
+        smallint usefulness_rating "1-5"
+        text_array tasks_used_for
+        smallint overall_experience "1-5"
+        varchar preferred_chatbot
+        boolean would_recommend
+        text additional_comments
+        timestamptz created_at
+    }
+    teacher_surveys {
+        serial id PK
+        int user_id FK
+        boolean has_used_chatbot
+        text_array chatbots_used
+        text_array courses_used
+        text_array purposes
+        text_array challenges
+        varchar likelihood_future_use
+        text_array countries
+        varchar institution_type
+        text additional_comments
+        timestamptz created_at
+    }
+    ai_insights {
+        serial id PK
+        int user_id FK "UNIQUE"
+        varchar survey_type
+        varchar status "pending | ready | failed"
+        text summary
+        text_array recommendations
+        varchar model
+        timestamptz updated_at
+    }
