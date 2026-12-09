@@ -24,7 +24,8 @@ const cleanExpiredEntries = () => {
 };
 
 // Ejecutar limpieza cada hora
-setInterval(cleanExpiredEntries, 60 * 60 * 1000);
+// unref(): el temporizador no mantiene vivo el proceso (p.ej. al correr tests)
+setInterval(cleanExpiredEntries, 60 * 60 * 1000).unref();
 
 /**
  * Middleware de idempotencia para operaciones POST críticas.

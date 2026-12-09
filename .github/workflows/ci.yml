@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Permisos mínimos: el CI solo necesita leer el código.
+permissions:
+  contents: read
+
+# Si llega un push nuevo a la misma rama, cancela la ejecución anterior.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  backend:
+    name: Backend · tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      # Valores ficticios: los tests no usan base de datos ni servicios externos.
+      NODE_ENV: test
+      JWT_SECRET: ci-secreto-ficticio
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # package-lock.json está en .gitignore, por eso npm install y no npm ci.
+      - name: Instalar dependencias
+        run: npm install --no-audit --no-fund
+
+      - name: Tests unitarios
+        run: npm test
+
+      - name: Auditoría de dependencias (informativa)
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
+
+  frontend:
+    name: Frontend · tests, lint y build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Instalar dependencias
+        run: npm install --no-audit --no-fund
+
+      - name: Tests unitarios
+        run: npm test
+
+      # El proyecto ya tenía errores de lint antes de añadir el CI.
+      # Se informa sin bloquear; quita continue-on-error cuando estén corregidos.
+      - name: Lint
+        run: npm run lint
+        continue-on-error: true
+
+      - name: Build
+        run: npm run build
+        env:
+          VITE_API_URL: https://example.invalid/api
+
+      - name: Auditoría de dependencias (informativa)
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true

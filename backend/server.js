@@ -13,6 +13,7 @@ import { fileURLToPath } from 'url';
 import { connectDB, testConnection, closePool } from './config/database.js';
 import { registerAllListeners, MetricsListener } from './listeners/domainEventListeners.js';
 import { verifyToken, verifyAdmin } from './middlewares/authMiddleware.js';
+import { errorMaskMiddleware } from './middlewares/errorMaskMiddleware.js';
 
 // Importar rutas
 import authRoutes from './routes/authRoutes.js';
@@ -38,20 +39,8 @@ app.use(cors({
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Seguridad: en producción, los errores 5xx no devuelven detalles internos
-// (mensajes de PostgreSQL, stack, etc.). El detalle se registra en el log.
-// Los errores esperados (400/401/403/404/409) se devuelven tal cual.
-app.use((req, res, next) => {
-    const originalJson = res.json.bind(res);
-    res.json = (body) => {
-        if (res.statusCode >= 500 && process.env.NODE_ENV !== 'development') {
-            console.error(`[${req.method} ${req.originalUrl}] ${res.statusCode}:`, body?.error || body?.message);
-            body = { success: false, message: 'Error interno del servidor' };
-        }
-        return originalJson(body);
-    };
-    next();
-});
+// Seguridad: errores 5xx sin detalles internos (ver middlewares/errorMaskMiddleware.js)
+app.use(errorMaskMiddleware);
 
 if (process.env.NODE_ENV === 'development') {
     app.use((req, res, next) => {
